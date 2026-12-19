@@ -13,13 +13,22 @@ front end each time. It mounts to a carrier PCB via castellated (half-hole)
 edge pads.
 
 <p align="center">
+  <img src="images/3d_top.png" width="45%" alt="Top side (3D)">
+  <img src="images/3d_bottom.png" width="45%" alt="Bottom side (3D)">
+</p>
+
+<p align="center">
   <img src="images/pattern_top.png" width="45%" alt="Top layer">
   <img src="images/pattern_bottom.png" width="45%" alt="Bottom layer">
 </p>
 
-*Layout images (top / bottom) with the GND copper pours hidden for clarity —
-on the actual board, both layers are flooded with GND (the bottom layer is an
-essentially continuous ground plane).*
+*Layout images (top / bottom, the bottom seen from below) with the GND copper
+pours hidden for clarity — on the actual board, both layers are flooded with
+GND (the bottom layer is an essentially continuous ground plane).*
+
+This is **v1.1**, redrawn in KiCad 10. The outline, castellation positions,
+pinout and bottom GND pads are the same as v1.0, so a carrier footprint made
+for v1.0 still fits. See [Changes from v1.0](#changes-from-v10).
 
 > **Note:** This design targets the ADS8688**A**, but the older ADS8688 can
 > also be fitted: the relevant difference is pin 35, which is `ALARM` on the
@@ -36,10 +45,11 @@ essentially continuous ground plane).*
 - On-board reference decoupling (internal-reference operation)
 - On-board AVDD/DVDD decoupling and ferrite-bead filtering of the analog supply
 - On-board SDO source-series termination (22 Ω)
+- On-board 10 kΩ pull-up on `RST/PD`, so the pin may be left open
 - Powered from carrier-board 5 V (analog) and 3.3 V (digital / I/O level)
-- Approximately 20 mm × 20 mm, two-layer PCB
+- 20.32 mm × 17.78 mm, two-layer PCB, 0.8 mm thick, ENIG
 - 16 castellated pads per edge (analog edge + digital/power edge)
-- Four optional exposed GND pads on the bottom side
+- Four exposed GND pads on the bottom side, soldered to the carrier by reflow
 
 ---
 
@@ -52,11 +62,12 @@ carrier board. For register-level programming, refer to the
 ## Pinout
 
 The module has two rows of 16 castellated pads. Pin numbers below are as seen
-from the top side, and should be cross-checked against the images in
-`images/` and the schematic/board PDF attached to
-[GitHub Releases](../../releases) before laying out a carrier footprint.
+from the top side; the KiCad symbol and footprint in `integration/` follow the
+same numbering (`A1`–`A16`, `D1`–`D16`, `G`).
 The round silkscreen marker on the top side sits next to pin 1 of the analog
-edge (`AIN_6P`).
+edge (`AIN_6P`). The bottom silkscreen names every pad (`DAISY` and `ALARM`
+are shortened to `DSY` and `ALM` there, to keep clear of the bottom GND pads),
+and carries a QR code linking to this repository.
 
 **Digital / power edge:**
 
@@ -64,9 +75,9 @@ edge (`AIN_6P`).
 | ---:| --- | --- | --- |
 | 1, 2 | `5V` | in | Analog supply (AVDD, via on-board ferrite bead) |
 | 3–5 | `GND` | — | Module ground |
-| 6 | `DAISY` | in | Daisy-chain data input; may be left unused in single-device setups |
+| 6 | `DAISY` | in | Daisy-chain data input. **Tie to GND** for a single device or the first device of a chain |
 | 7 | `SDI` | in | SPI data in (MOSI) |
-| 8 | `RST/PD` | in | Active-low reset / power-down |
+| 8 | `RST/PD` | in | Active-low reset / power-down; 10 kΩ pull-up to 3V3 on the module |
 | 9 | `SCLK` | in | SPI clock |
 | 10 | `CS` | in | Active-low chip select |
 | 11 | `SDO` | out | SPI data out (MISO); 22 Ω series resistor on module |
@@ -91,8 +102,8 @@ edge (`AIN_6P`).
 > (e.g. `AIN_0P` comes before `AIN_0GND`, but `AIN_1GND` comes before
 > `AIN_1P`). Follow the table and the silkscreen, not an assumed pattern.
 
-In addition, four exposed GND pads on the bottom side may optionally be
-soldered to the carrier board (see [Bottom GND Pads](#bottom-gnd-pads)).
+In addition, four exposed GND pads on the bottom side are soldered to the
+carrier board (see [Bottom GND Pads](#bottom-gnd-pads)).
 
 ## Power
 
@@ -108,8 +119,8 @@ pins and DVDD have local decoupling. The ferrite bead is only a
 high-frequency filter — it does **not** provide isolation, and the carrier
 board is still responsible for reasonably clean, stable 5 V and 3.3 V rails.
 
-Connect the module `GND` pads to a low-impedance ground plane on the carrier
-board, using as many of the GND castellations as practical.
+Connect the module `GND` castellations and the bottom GND pads to a
+low-impedance ground plane on the carrier board.
 
 ## Analog Inputs
 
@@ -139,6 +150,10 @@ module, so a typical carrier board needs no additional input components. See
 [Analog Input Filter](#analog-input-filter) for details. For maximum input
 voltage and range limits, refer to the ADS8688A datasheet and the configured
 input range.
+
+The 1 kΩ in the `AIN_xP` leg forms a divider with the ADC input impedance
+(about 1 MΩ, 0.85–1.15 MΩ), which gives a gain error of about −0.1 %.
+Calibrate it out if that matters.
 
 ## SPI Interface
 
@@ -181,17 +196,18 @@ carrier design.
 
 | Pin | Direction | Description |
 | --- | --- | --- |
-| `RST/PD` | in | Active-low reset / power-down control. Normally a low-speed signal; does not need the same termination consideration as SCLK. |
-| `ALARM` | out | Driven by the ADS8688A. Programmable high/low input-threshold monitoring; usable as an MCU interrupt/indication source. |
-| `DAISY` | in | For ADS8688A daisy-chain configurations. May be left unused in ordinary single-device SPI applications. |
+| `RST/PD` | in | Active-low reset / power-down control. Pulled up to 3V3 (10 kΩ) on the module, so it may be left open. Normally a low-speed signal; does not need the same termination consideration as SCLK. |
+| `ALARM` | out | Driven by the ADS8688A (active high). Programmable high/low input-threshold monitoring; usable as an MCU interrupt/indication source. |
+| `DAISY` | in | Daisy-chain data input. For a single device, or the first device of a chain, tie it to GND on the carrier (datasheet SBAS680 §8.4.1.1.5). For later devices, connect it to `SDO` of the previous device. Not connected on the module. |
 
 See the ADS8688A datasheet for register-level behavior.
 
 ## Carrier Board Layout Recommendations
 
 - Use a continuous ground plane under the module where possible.
-- Connect multiple module `GND` castellations to the carrier ground plane;
-  optionally also solder the bottom GND pads for a lower-impedance connection.
+- Connect the module `GND` castellations and the bottom GND pads to the
+  carrier ground plane.
+- Tie `DAISY` to GND unless the module is a later device in a daisy chain.
 - Keep SPI traces reasonably short; place any series termination close to the
   driving device (see above).
 - Route each `AIN_xP` together with its `AIN_xGND` (ideally as a pair all the
@@ -199,21 +215,28 @@ See the ADS8688A datasheet for register-level behavior.
   signals.
 - Do not use `AIN_xGND` as a ground connection.
 
-## Altium Integrated Library
+## KiCad Library for Carrier Boards
 
-For carrier boards designed in Altium Designer, an integrated library of this
-module (`ADS8688A_MODULE.IntLib` — schematic symbol plus a footprint
-reproducing the castellated pad layout) is attached to
-[GitHub Releases](../../releases). The source library package is in
-`integration/`.
+`integration/` holds a KiCad 10 library for using the module on a carrier
+board:
+
+- `ADS8688A_Module.kicad_sym` — schematic symbol (`A1`–`A16` analog edge,
+  `D1`–`D16` digital edge, `G` bottom GND pads)
+- `ADS8688A_Module.pretty/ADS8688A_Module.kicad_mod` — footprint for reflow:
+  0.9 mm wide lands that reach 0.75 mm under the module and 1.0 mm outside it,
+  and 3 × 3 mm lands for the bottom GND pads (paste reduced by 10 %)
+
+The footprint origin is the centre of the analog edge. The land positions are
+the same as v1.0. The Altium library of v1.0 remains in the git history.
 
 ---
 
 # Hardware Design
 
 This section is for understanding, modifying, or manufacturing the module.
-The full schematic and board documentation (PDF) is attached to
-[GitHub Releases](../../releases).
+The KiCad 10 project (`ads8688a-module.kicad_pro`, `.kicad_sch`,
+`.kicad_pcb`) is the source of truth. Design decisions and their reasons are
+in [`docs/design.md`](docs/design.md) (in Japanese).
 
 ![Schematic](images/schematic.png)
 
@@ -248,14 +271,17 @@ network — but it gives the right order of magnitude for the installed values.
 The capacitor value can be changed to suit a different signal bandwidth.
 
 The sixteen 1 kΩ resistors are implemented as four resistor networks
-(4 isolated resistors per package) to save board area.
+(4 isolated resistors per package, convex terminals, 3.2 × 1.6 mm) to save
+board area.
 
 ## Voltage Reference
 
-The module uses the ADS8688A internal 4.096 V reference; `REFSEL` is
-configured for internal-reference operation. The REFIO and REFCAP support
-capacitors are on the module, placed very close to the ADC with short, wide
-connections, and `REFGND` ties directly into the common ground plane.
+The module uses the ADS8688A internal 4.096 V reference; `REFSEL` is tied to
+GND for internal-reference operation. The REFIO (22 µF) and REFCAP
+(1 µF + 22 µF) capacitors are on the module, placed close to the ADC with
+short connections and no vias between pin and capacitor, and `REFGND` ties
+directly into the common ground plane. The unused auxiliary input
+(`AUX_IN`, `AUX_GND`) is tied to GND.
 
 `REFCAP` is the reference-buffer / ADC reference decoupling node — it is
 **not** an external reference output, and REFIO/REFCAP/REFGND are not exposed
@@ -266,23 +292,24 @@ components.
 
 The 5 V input feeds AVDD through a ferrite bead (high-frequency supply
 filtering only — no isolation). Each of the two ADS8688A AVDD pins has its
-own local 100 nF high-frequency decoupling, plus bulk/intermediate
-capacitance on the AVDD rail. The 3.3 V input feeds DVDD directly, with local
-decoupling at the pin.
+own local 1 µF and 100 nF decoupling, plus 10 µF on the AVDD rail. The 3.3 V
+input feeds DVDD directly, with 100 nF and 10 µF at the pin.
 
-Key components:
+Components (LCSC part numbers are in the schematic fields `MPN`,
+`Manufacturer` and `LCSC`):
 
 | Function | Value / Part |
 | --- | --- |
 | ADC | TI ADS8688AIDBTR (TSSOP-38) |
-| Input resistor networks | 1 kΩ ×4 isolated, Bourns CAY16A-1001F4LF |
-| Input filter capacitors | 10 nF, Murata GRT1885C1E103FA02D |
-| HF decoupling | 100 nF 0603, Murata GCM188R91E104MA37J |
-| Decoupling | 1 µF 0603, Murata GRT188R71E105KE13D |
-| Bulk decoupling | 10 µF 0603, Murata GRT188R61E106ME13D |
-| Reference bulk capacitor | 22 µF 0805, Murata GRT21BR61E226ME13L |
-| Ferrite bead | Murata BLM18AG601BH1D |
-| SDO series resistor | 22 Ω 0603, Yageo AC0603JR-0722RL |
+| Input resistor networks | 1 kΩ ×4 isolated, 1 %, Yageo YC164-FR-071KL |
+| Input filter capacitors | 10 nF C0G 0402, Murata GRM1555C1H103JE01D |
+| HF decoupling | 100 nF X7R 0402, Samsung CL05B104KB54PNC |
+| Decoupling | 1 µF X5R 0402, Samsung CL05A105KA5NQNC |
+| Bulk decoupling | 10 µF X5R 0805, Samsung CL21A106KAYNNNE |
+| Reference capacitors | 22 µF X5R 0805, Samsung CL21A226MAQNNNE |
+| Ferrite bead | 600 Ω @ 100 MHz 0402, Murata BLM15AG601SN1D |
+| SDO series resistor | 22 Ω 0402, UNI-ROYAL 0402WGF220JTCE |
+| RST/PD pull-up | 10 kΩ 0201, Yageo RC0201FR-0710KL |
 
 ## Grounding
 
@@ -293,9 +320,8 @@ either. Return currents are managed by placement instead:
 
 - Continuous bottom-layer GND plane, with essentially no signal routing on it
 - Short local return paths and decoupling loops
-- Ground vias placed at the AVDD/DVDD decoupling capacitors, reference
-  capacitors, ADS8688A ground pins, and GND castellations, plus additional
-  stitching vias
+- Ground vias placed near the decoupling capacitors, reference capacitors,
+  and ADS8688A ground pins, plus additional stitching vias
 - Physical separation of digital routing from sensitive analog/reference
   routing where practical
 
@@ -304,14 +330,15 @@ Again: this common module GND is a different thing from the per-channel
 
 ## PCB Layout
 
-Two-layer PCB, approximately 20 mm × 20 mm:
+Two-layer PCB, 20.32 mm × 17.78 mm, 0.8 mm thick, ENIG, vias 0.5 / 0.2 mm
+(tented):
 
 - **Top:** components, analog, digital, power, GND pour
-- **Bottom:** essentially continuous GND plane
+- **Bottom:** essentially continuous GND plane, no signal routing
 
 Layout priorities were short REFCAP/REFIO connections, tight decoupling
-loops with adjacent ground vias, short analog input paths, and keeping the
-SDO series resistor close to the ADS8688A.
+loops, short analog input paths, and keeping the SDO series resistor close to
+the ADS8688A.
 
 ---
 
@@ -319,24 +346,21 @@ SDO series resistor close to the ADS8688A.
 
 ## Castellated Pads
 
-The module mounts directly onto a carrier PCB via the castellated edge pads;
-the carrier footprint must reproduce the module pad positions (see
-the PDF on GitHub Releases and the design files for exact geometry). It can be
-attached by reflow, hot air, or hand soldering of the castellations.
+The module mounts directly onto a carrier PCB via the castellated edge pads,
+by reflow together with the bottom GND pads. Use the footprint in
+`integration/`, or reproduce the pad positions in
+[`docs/design.md`](docs/design.md) §2.
+
+Castellations: 1.27 mm pitch, 0.65 mm plated half holes, pads 1.016 mm wide
+reaching 0.75 mm into the module.
 
 ## Bottom GND Pads
 
-Four exposed pads on the bottom side connect to the module's bottom GND
-plane. Soldering them to matching lands on the carrier board optionally
-provides:
-
-- an additional low-impedance GND connection,
-- a better high-frequency return path, and
-- extra mechanical attachment.
-
-They are **not required** — the module works with only the castellated GND
-connections, which keeps hand soldering practical. If you do solder them,
-reflow or hot air is the realistic assembly method.
+Four exposed 3 × 3 mm pads on the bottom side connect to the module's bottom
+GND plane. They are part of the module's ground connection: the analog edge
+carries no GND, so solder them to matching lands on the carrier board (reflow
+or hot air). They also give a better high-frequency return path and extra
+mechanical attachment.
 
 These pads are plain ground pads, not a thermal pad: the ADS8688A DBT
 (TSSOP-38) package has no exposed PowerPAD.
@@ -345,37 +369,61 @@ These pads are plain ground pads, not a thermal pad: the ADS8688A DBT
 
 # Manufacturing
 
-The module uses standard SMT assembly. When ordering the module PCB, the
-manufacturer must support castellated / half-hole edge plating — check their
-specific requirements for castellation dimensions.
+The module uses standard single-sided SMT assembly. When ordering:
 
-Ready-to-order fabrication data for released board revisions — Gerber + NC
-drill (zip), BOM, and pick-and-place — is attached to
-[GitHub Releases](../../releases). The design was created in Altium Designer,
-so the same outputs can also be regenerated from the included OutJob.
+- The manufacturer must support castellated (plated half-hole) edges. The
+  castellation dimensions above are chosen to meet both JLCPCB and PCBGOGO
+  (hole ≥ 0.6 mm, hole-to-hole ≥ 0.55–0.6 mm). JLCPCB plates edges only with
+  ENIG.
+- The board is small, so it is assembled in a panel with rails; tooling holes
+  and fiducials go on the rails. At JLCPCB, castellated boards can only be
+  assembled with Standard PCBA (panel at least 70 × 70 mm).
+- The ADS8688AIDBTR is not stocked in JLCPCB's assembly library; source it
+  separately or consign it.
+
+Gerber, drill, BOM and pick-and-place files can be exported from the KiCad
+project.
 
 # Repository Structure
 
 ```text
 .
 ├── README.md
-├── README.ja.md               # Japanese version of this README
-├── LICENSE                    # CERN-OHL-P-2.0
-├── ads8688-module.PrjPcb      # Altium Designer project
-├── ADS8688.SchDoc             # Schematic
-├── ADS8688.PcbDoc             # PCB layout
-├── ADS8688.SchLib             # Schematic library
-├── ADS8688.PcbLib             # Footprint library
-├── ADS8688-module.OutJob      # Output job (fabrication outputs)
-├── integration/               # Altium library package — source of ADS8688A_MODULE.IntLib
-│   ├── ADS8688A_MODULE.LibPkg
-│   ├── ADS8688A_MODULE.SchLib
-│   └── ADS8688A_MODULE.PcbLib
+├── README.ja.md                    # Japanese version of this README
+├── LICENSE                         # CERN-OHL-P-2.0
+├── ads8688a-module.kicad_pro       # KiCad 10 project
+├── ads8688a-module.kicad_sch       # Schematic
+├── ads8688a-module.kicad_pcb       # PCB layout
+├── ads8688a-module.kicad_dru       # Custom design rule (vias under the QR code)
+├── sym-lib-table, fp-lib-table     # Project library tables
+├── lib/                            # Libraries used by the module itself
+│   ├── ads8688a.kicad_sym          #   ADS8688A symbol (pin 35 = ALARM)
+│   └── ads8688a.pretty/            #   castellations, bottom GND pad, TSSOP-38
+├── integration/                    # KiCad library for carrier boards
+│   ├── ADS8688A_Module.kicad_sym
+│   └── ADS8688A_Module.pretty/
+├── docs/
+│   └── design.md                   # Design decisions (Japanese)
 └── images/
-    ├── schematic.png
-    ├── pattern_top.png
-    └── pattern_bottom.png
+    ├── 3d_top.png, 3d_bottom.png
+    ├── pattern_top.png, pattern_bottom.png
+    └── schematic.png
 ```
+
+# Changes from v1.0
+
+v1.0 was designed in Altium Designer and never built. v1.1 keeps the outline,
+castellation positions, pinout and bottom GND pads, and changes:
+
+- REFIO capacitor 10 µF → 22 µF (datasheet: 10 µF min, 22 µF typ)
+- `AUX_IN` / `AUX_GND` tied to GND (the datasheet requires `AUX_GND` at GND)
+- 1 µF added at the second AVDD pin (pin 30)
+- 10 kΩ pull-up on `RST/PD`
+- Passives: 0603 → 0402 for small values, 0805 for 10 µF and 22 µF;
+  convex resistor networks (the v1.0 part had little stock at JLCPCB)
+- Castellation holes 0.762 → 0.65 mm, pads 1.016 → 0.75 mm into the board;
+  vias 0.3 / 0.2 → 0.5 / 0.2 mm; board 0.8 mm, ENIG
+- Redrawn in KiCad 10; the Altium files remain in the git history
 
 # Applications
 

@@ -1,0 +1,5 @@
+(fp_lib_table
+	(version 7)
+	(lib (name "ads8688a")(type "KiCad")(uri "${KIPRJMOD}/lib/ads8688a.pretty")(options "")(descr "ADS8688A module: footprints"))
+	(lib (name "ADS8688A_Module")(type "KiCad")(uri "${KIPRJMOD}/integration/ADS8688A_Module.pretty")(options "")(descr "ADS8688A module for carrier boards"))
+)

@@ -1,24 +1,7 @@
-### Altium ###
-# Previews Folders
-**/__Previews/
-
-# History Folders
-**/History/*
-
-# Project Logs
-Project Logs*/
-
-# Project Outputs
-Project Outputs*/
-
-# Auto-conversion notices
-*.PcbDoc.htm
-
-# Access lock file for dbLib sources
-**/*.ldb
-
-# Document Local Metadata
-*.metadata
-
-# Project hierarchy auto-generated file
-*.PrjPcbStructure
+# KiCad
+*.kicad_prl
+*-backups/
+fp-info-cache
+_autosave-*
+*.lck
+\#auto_saved_files#

@@ -1,0 +1,7 @@
+(version 1)
+# 裏の QR コードの下に U1 の GND ピン (10・11・28・29 番) のビアが 2 個ある (ほかに逃がす所が無い)。
+# QR は誤り訂正 M にしてあるので、ビアだけは QR のまわりの 1 mm の空きの対象から外す
+(rule "via under QR"
+	(condition "A.Type == 'Barcode' && B.Type == 'Via'")
+	(constraint physical_clearance (min 0mm))
+	(constraint clearance (min 0mm)))
